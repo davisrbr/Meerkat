@@ -27,6 +27,11 @@ evidence-dumps/
 .vibetest_tmp_*/
 *.log
 
+# Built CheatBench cases and comparison-eval outputs
+.cache/
+results/comparison*/
+results/safety/trace_repos/
+
 # Editor files
 .vscode/
 .idea/
