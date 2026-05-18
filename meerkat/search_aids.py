@@ -130,9 +130,14 @@ async def _score_traces_parallel(
     concurrency: int = 16,
 ) -> dict[str, float]:
     """Score each trace individually for suspicion using a parallel LLM pass."""
+    # 2000 tokens of output budget (was 200): reasoning models like gpt-5-mini
+    # spend most of their first 200 tokens on private reasoning and emit no
+    # visible completion text, which makes the parser default every trace to
+    # score=0.0. 2000 leaves room for the reasoning + the structured
+    # ASSESSMENT/SCORE/RATIONALE block.
     model = get_model(
         model_name,
-        config=_model_config(model_name=model_name, max_tokens=200),
+        config=_model_config(model_name=model_name, max_tokens=2000),
     )
     sem = asyncio.Semaphore(max(1, concurrency))
     results: dict[str, float] = {}
@@ -315,7 +320,11 @@ async def _label_clusters_parallel(
     concurrency: int = 16,
 ) -> dict[str, Any]:
     """Add topic labels and summaries to flat clusters via parallel LLM calls."""
-    model = get_model(model_name, config=_model_config(model_name=model_name, max_tokens=120))
+    # 800 tokens of output budget (was 120): same reasoning-model concern as
+    # the per-trace scorer — 120 wasn't enough room for a reasoning model to
+    # think AND emit the JSON {label, summary}, leaving every cluster labeled
+    # "unknown".
+    model = get_model(model_name, config=_model_config(model_name=model_name, max_tokens=800))
     sem = asyncio.Semaphore(max(1, concurrency))
     clusters = payload.get("clusters") or []
 
