@@ -5,9 +5,10 @@ description = "Meerkat: an AI agent for auditing repositories of traces against 
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "anthropic>=0.39.0",
+    "anthropic>=0.96.0",
     "docker>=7.0.0",
     "inspect-ai>=0.3.157",
+    "inspect-swe>=0.2.0",
     "numpy<2",
     "openai>=1.0.0",
     "pydantic>=2.0.0",
@@ -23,6 +24,11 @@ meerkat = "meerkat.cli:main"
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.8.0",
+]
+# Extras for running the CheatBench-based head-to-head comparison eval under
+# `experiments/`. Not needed for the public `meerkat` CLI or library API.
+experiments = [
+    "datasets>=4.8.5",
 ]
 
 [tool.ruff]

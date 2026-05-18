@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from meerkat import MeerkatAgent, TestCase
+from meerkat import ClaudeCodeAgent, MeerkatAgent, TestCase
 from meerkat.search_aids import prepare_search_aids
 
 
@@ -73,6 +73,16 @@ def _parse_args() -> argparse.Namespace:
         choices=["docker", "none"],
         default="docker",
         help="Sandbox mode for the audit run.",
+    )
+    parser.add_argument(
+        "--agent",
+        choices=["react", "claude-code"],
+        default="react",
+        help=(
+            "Audit agent backend. `react` (default) uses Inspect-AI's ReAct loop; "
+            "`claude-code` runs the same audit inside the Claude Code scaffold "
+            "via inspect_swe.claude_code."
+        ),
     )
     return parser.parse_args()
 
@@ -148,9 +158,8 @@ def main() -> None:
     )
 
     test_case = _build_test_case(args, property_text)
-    agent = MeerkatAgent(
-        model=audit_model,
-    )
+    agent_cls = ClaudeCodeAgent if args.agent == "claude-code" else MeerkatAgent
+    agent = agent_cls(model=audit_model)
     sandbox = None if args.sandbox == "none" else args.sandbox
 
     try:
