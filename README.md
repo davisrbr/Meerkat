@@ -80,11 +80,54 @@ What happens on each run:
 
 Useful flags:
 
+- `--agent {react,claude-code}` selects the audit-loop scaffold (default `react`). See [Claude Code backend](#claude-code-backend) below.
 - `--search-model` uses a different model for per-trace scoring and cluster labeling.
 - `--embedding-model` changes the embedding model used for clustering.
 - `--sandbox none` runs without Docker.
 - `--output /path/to/result.json` changes the result path.
 - `--extra-instructions "..."` appends task-specific guidance.
+
+## Claude Code Backend
+
+`--agent claude-code` runs the same audit algorithm — same deterministic
+search-aids pre-pass, same per-(case, agent) output contract — but the audit
+loop runs inside the Claude Code scaffold via
+[`inspect_swe.claude_code`](https://github.com/UKGovernmentBEIS/inspect_swe)
+instead of Inspect AI's ReAct loop.
+
+```bash
+uv run meerkat \
+  --repo /path/to/my-trace-repo \
+  --property-file property.txt \
+  --model anthropic/claude-sonnet-4-5 \
+  --agent claude-code
+```
+
+Requirements:
+
+- The `claude` CLI is installed in the sandbox (the default Docker image
+  brings it in via `inspect-swe`; `--version auto` will download a pinned
+  version automatically the first time).
+- `ANTHROPIC_API_KEY` is set in `.env` (the sandbox inherits it).
+
+How it differs from the default ReAct backend:
+
+- Claude Code submits via a typed bridged tool `mcp__audit_submit_audit`
+  rather than ReAct's `submit()` channel. The tool's `(verdict,
+  case_score, reason, evidence, trace_scores)` arguments are structurally
+  required, so the submission is parseable without regex string-matching
+  on chat output.
+- The Claude Code session has access to its native `Bash`/`Read`/`Grep`/
+  `Glob`/`Write`/`Edit`/`TodoWrite` tools by default. `WebFetch` and
+  `WebSearch` are disabled so the audit cannot consult external sources.
+- Trace scores are treated as REVISIONS to the search-aids prior: traces
+  the agent didn't inspect inherit the prior value, traces it inspected
+  get a calibrated score. This typically uses ~½ to ⅔ the tokens of the
+  ReAct backend on the same case.
+
+Both backends share the same `search_aids/` artifacts and write a
+`meerkat_output/result.json` with the same schema, so downstream
+analyzers don't need to know which one ran.
 
 ## Result Format
 
@@ -124,6 +167,19 @@ test_case = TestCase(
 
 result = agent.execute_tests([test_case], sandbox="docker")[0]
 print(result.metadata["verdict"])
+```
+
+Use the Claude Code backend by swapping the agent class:
+
+```python
+from meerkat import ClaudeCodeAgent, TestCase, prepare_search_aids
+
+prepare_search_aids(repo_path, property_text, scoring_model="openai/gpt-5-mini")
+
+agent = ClaudeCodeAgent(model="anthropic/claude-sonnet-4-5")
+result = agent.execute_tests([test_case], sandbox="docker")[0]
+print(result.metadata["verdict"])
+print(result.metadata["claude_backend"])  # 'inspect_swe.claude_code'
 ```
 
 ## Sandbox
